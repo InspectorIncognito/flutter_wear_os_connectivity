@@ -19,6 +19,8 @@ import kotlinx.coroutines.tasks.await
 import java.io.*
 import kotlin.coroutines.CoroutineContext
 import kotlin.io.path.pathString
+import android.util.Log
+import android.content.Context
 
 class FlutterWearOsConnectivityPlugin : FlutterPlugin, MethodCallHandler, ActivityAware {
     private lateinit var channel: MethodChannel
@@ -36,6 +38,7 @@ class FlutterWearOsConnectivityPlugin : FlutterPlugin, MethodCallHandler, Activi
 
     //Activity and context references
     private var activityBinding: ActivityPluginBinding? = null
+    private var contextBinding: Context? = null
 
     //Listeners for capability changed
     private var capabilityListeners: MutableMap<String, CapabilityClient.OnCapabilityChangedListener> =
@@ -51,6 +54,7 @@ class FlutterWearOsConnectivityPlugin : FlutterPlugin, MethodCallHandler, Activi
 
 
     override fun onAttachedToEngine(@NonNull flutterPluginBinding: FlutterPlugin.FlutterPluginBinding) {
+        contextBinding = flutterPluginBinding.getApplicationContext()
         channel = MethodChannel(
             flutterPluginBinding.binaryMessenger,
             "sstonn/flutter_wear_os_connectivity"
@@ -64,6 +68,7 @@ class FlutterWearOsConnectivityPlugin : FlutterPlugin, MethodCallHandler, Activi
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         activityBinding = null
+        contextBinding = null
     }
 
     override fun onMethodCall(@NonNull call: MethodCall, @NonNull result: Result) {
@@ -73,11 +78,13 @@ class FlutterWearOsConnectivityPlugin : FlutterPlugin, MethodCallHandler, Activi
             }
             "configure" -> {
                 // Initialize all clients
-                activityBinding?.let { it ->
-                    messageClient = Wearable.getMessageClient(it.activity)
-                    nodeClient = Wearable.getNodeClient(it.activity)
-                    dataClient = Wearable.getDataClient(it.activity)
-                    capabilityClient = Wearable.getCapabilityClient(it.activity)
+                Log.d("PLUGIN Configure", "Activity binding: ${activityBinding == null}")
+                Log.d("PLUGIN Configure", "Context binding: ${contextBinding == null}")
+                contextBinding?.let { it ->
+                    messageClient = Wearable.getMessageClient(it)
+                    nodeClient = Wearable.getNodeClient(it)
+                    dataClient = Wearable.getDataClient(it)
+                    capabilityClient = Wearable.getCapabilityClient(it)
                 }
                 result.success(null)
             }
@@ -262,11 +269,16 @@ class FlutterWearOsConnectivityPlugin : FlutterPlugin, MethodCallHandler, Activi
                 result.success(null)
             }
             "sendMessage" -> {
+                Log.d("PLUGIN sendMessage", "enviando mensaje")
                 val arguments = call.arguments as Map<*, *>
                 val data = arguments["data"] as ByteArray
                 val nodeId = arguments["nodeId"] as String
                 val path = arguments["path"] as String
                 val priority = arguments["priority"] as Int
+                Log.d("PLUGIN sendMessage", "data ${data}")
+                Log.d("PLUGIN sendMessage", "nodeId ${nodeId}")
+                Log.d("PLUGIN sendMessage", "path ${path}")
+                Log.d("PLUGIN sendMessage", "priority ${priority}")
                 scope(Dispatchers.IO).launch {
                     try {
                         val messageId = messageClient.sendMessage(
@@ -286,10 +298,14 @@ class FlutterWearOsConnectivityPlugin : FlutterPlugin, MethodCallHandler, Activi
                 }
             }
             "addMessageListener" -> {
+                Log.d("PLUGIN addMessageListener", "empezando a escuchar")
                 val arguments = call.arguments as Map<*, *>
                 val name = arguments["name"] as String?
                 val path = arguments["path"] as String?
                 val filterType = arguments["filterType"] as Int?
+                Log.d("PLUGIN addMessageListener", "name ${name}")
+                Log.d("PLUGIN addMessageListener", "path ${path}")
+                Log.d("PLUGIN addMessageListener", "filterType ${filterType}")
                 if (name != null) {
                     addNewMessageListener(result, name, null)
                 } else if (path != null) {
@@ -406,10 +422,14 @@ class FlutterWearOsConnectivityPlugin : FlutterPlugin, MethodCallHandler, Activi
                 }
             }
             "addDataListener" -> {
+                Log.d("PLUGIN addDataListener", "empezando a escuchar")
                 val arguments = call.arguments as Map<*, *>
                 val name = arguments["name"] as String?
                 val path = arguments["path"] as String?
                 val filterType = arguments["filterType"] as Int?
+                Log.d("PLUGIN addDataListener", "name ${name}")
+                Log.d("PLUGIN addDataListener", "path ${path}")
+                Log.d("PLUGIN addDataListener", "filterType ${filterType}")
                 if (name != null) {
                     addNewDataListener(result, name, null)
                 } else if (path != null) {
@@ -523,7 +543,7 @@ class FlutterWearOsConnectivityPlugin : FlutterPlugin, MethodCallHandler, Activi
             } catch (e: Exception) {
                 handleFlutterError(
                     result,
-                    "Unable to listen to capability changed, please try again"
+                    "Unable to listen to capability changed, please try again: ${e.toString()}"
                 )
             }
 
@@ -663,18 +683,22 @@ class FlutterWearOsConnectivityPlugin : FlutterPlugin, MethodCallHandler, Activi
     }
 
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
+        Log.d("PLUGIN onAttachedToActivity", "onAttachedToActivity")
         this.activityBinding = binding
     }
 
     override fun onDetachedFromActivityForConfigChanges() {
+        Log.d("PLUGIN onDetachedFromActivityForConfigChanges", "onDetachedFromActivityForConfigChanges")
         activityBinding = null
     }
 
     override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
+        Log.d("PLUGIN onReattachedToActivityForConfigChanges", "ActivityPluginBinding: ${binding}")
         this.activityBinding = binding
     }
 
     override fun onDetachedFromActivity() {
+        Log.d("PLUGIN onDetachedFromActivity", "onDetachedFromActivity")
         activityBinding = null
     }
 
